@@ -1,0 +1,91 @@
+PFU STUDIO — PROGRAM I KOD ŹRÓDŁOWY
+
+ZAPIS W TWOIM FOLDERZE
+
+Program i kod nie zostały zdalnie zapisane na Twoim dysku C:.
+Zapis wykona pomocnik Zapisz_PFU_Studio.exe po uruchomieniu na Windows.
+Docelowy folder:
+
+C:\Users\Rami Nassar\Desktop\_Prywatne\_programs\PUF
+
+1. Zamknij wcześniejsze PFU Studio. Uruchom Zapisz_PFU_Studio.exe
+   na koncie z profilem C:\Users\Rami Nassar.
+2. Przeczytaj komunikat z folderem i rozpocznij zapis przyciskiem OK.
+3. Po zakończeniu pomocnik otworzy folder i zapyta o uruchomienie aplikacji.
+4. Kolejne uruchomienia: PFUStudio.exe w powyższym folderze.
+
+Kod źródłowy znajduje się w podfolderze kod.
+Przed zastąpieniem różniących się plików pomocnik zachowuje ich kopie
+w _kopia_YYYYMMDD_HHMMSS. Inne pliki pozostają na miejscu.
+Brak dostępu lub niewłaściwe konto powoduje komunikat, bez wyboru
+innego folderu. Pomocnik nie wymaga administratora.
+
+PFU_Studio_program_i_kod.zip zawiera ten sam program i komplet źródeł.
+Można go rozpakować ręcznie, zachowując wcześniej kopię starszego wydania.
+
+PRACA
+
+Standardowe wydanie: Windows 10/11 x64. PFUStudio.exe otwiera lokalny
+panel w domyślnej przeglądarce. Do pracy nie potrzebujesz konta,
+internetu, Worda ani kompilowania kodu.
+
+Utwórz projekt. Uzupełnij 19 podstawowych sekcji PFU i dobierz
+odpowiednie moduły oraz karty. Możesz zachować własny szablon i dodać załączniki.
+Zmiany zapisują się automatycznie; poczekaj na potwierdzenie zapisu.
+Wygeneruj PDF lub Word (DOCX). Eksporty pozostają także w projekcie.
+Uzupełnij rzeczywiste parametry i kryteria odbioru oraz sprawdź normy,
+przepisy i załączniki. Źródła i wskazówki są dostępne w aplikacji.
+
+Zakończ pracę poleceniem „Zamknij program”. Zamknięcie samej karty
+przeglądarki nie kończy procesu. Ponowne uruchomienie EXE otworzy panel.
+
+DANE I KOPIE
+
+Projekty, własne szablony, załączniki i eksporty:
+%APPDATA%\PFUStudio
+
+Wklej tę ścieżkę do paska adresu Eksploratora plików.
+Folder kod/program i kopie _kopia_... nie zastępują kopii danych projektów.
+
+Pojedynczy projekt: wyeksportuj ZIP i zachowaj go poza katalogiem danych.
+Użyj importu projektu ZIP w aplikacji, aby wczytać taki pakiet.
+PDF i DOCX są wydaniami dokumentu; nie zastępują kopii projektu.
+
+Pełna kopia wszystkich danych ZIP: odtwarza się ją RĘCZNIE:
+1. Zamknij program poleceniem „Zamknij program”.
+2. Zachowaj dotychczasowy folder %APPDATA%\PFUStudio, zmieniając jego
+   nazwę na PFUStudio_przed_odtworzeniem_DATA_CZAS. Nie nadpisuj kopii.
+3. Rozpakuj pełny ZIP do osobnego folderu roboczego.
+4. Utwórz nowy %APPDATA%\PFUStudio. Skopiuj do niego foldery projects
+   i templates z archiwum, zachowując strukturę. Puste kategorie,
+   których nie ma w archiwum, aplikacja utworzy przy uruchomieniu.
+5. Uruchom program i sprawdź dane. Zachowaj poprzedni folder do czasu
+   potwierdzenia poprawnego odtworzenia.
+
+Pełnego ZIP wszystkich danych nie wczytuje się przyciskiem importu
+pojedynczego projektu. Szczegóły znajdują się w README_PL.md.
+
+WINDOWS I WERYFIKACJA
+
+Pliki EXE nie są podpisane cyfrowo. SmartScreen może pokazać komunikat
+o nierozpoznanej aplikacji. Sprawdź źródło i stosuj zasady bezpieczeństwa
+komputera. Instrukcja nie zaleca wyłączania zabezpieczeń ani obchodzenia
+blokad. Sumy kontrolne plików znajdują się w SUMY_SHA256.txt.
+
+Sprawdzono Go, API, eksport PDF/DOCX oraz 13 scenariuszy działania
+interfejsu na poziomie DOM, bez błędów JavaScript i zewnętrznych żądań
+sieciowych w tych scenariuszach. Testy DOM nie są oceną wyglądu panelu.
+Nie wykonano natywnego testu aplikacji ani pomocnika na Windows.
+Pierwszą próbę wykonaj na projekcie testowym, wraz z zapisem,
+ponownym uruchomieniem, eksportem i kopią ZIP oraz importem.
+
+DLA OSOBY ZMIENIAJĄCEJ KOD
+
+Gotowej aplikacji nie trzeba kompilować. Źródła modułu głównego
+wymagają Go 1.23 lub nowszego; wydanie zbudowano Go 1.27.4.
+W folderze kod uruchom w PowerShell: .\build-windows.ps1
+Wynik: kod\dist\PFUStudio.exe. npm nie jest potrzebny.
+Skrypt nie pobiera kompilatora. Pomocnik zapisu ma osobny moduł,
+wymaga przygotowanego payload.zip i osobnej kompilacji.
+
+Pełna instrukcja, odtwarzanie danych i licencje: README_PL.md.

@@ -1,0 +1,23 @@
+const cp = require('child_process');
+const path = require('path');
+const fs = require('fs');
+const root = path.resolve(__dirname, '..');
+const data = process.env.PFU_TEST_DATA;
+const output = process.env.PFU_TEST_OUTPUT;
+if (!data || !output) throw new Error('Set PFU_TEST_DATA and PFU_TEST_OUTPUT to isolated QA folders');
+fs.mkdirSync(data,{recursive:true});fs.mkdirSync(output,{recursive:true});
+const server = cp.spawn(path.join(root,'dist/pfu-test'),['--no-browser','--data-dir',data,'--port','0'],{cwd:root,stdio:['ignore','pipe','pipe']});
+let text='', started=false, finished=false;
+const timer = setTimeout(()=>{console.error('Server startup timeout');server.kill('SIGTERM');process.exitCode=1;},30000);
+server.stderr.on('data',b=>process.stderr.write(b));
+server.stdout.on('data',b=>{
+  text+=b.toString();
+  const url=text.match(/http:\/\/127\.0\.0\.1:\d+\/#token=[a-f0-9]+/);
+  if(!url||started)return;
+  started=true;clearTimeout(timer);
+  const testScript=process.env.PFU_TEST_SCRIPT?path.resolve(root,process.env.PFU_TEST_SCRIPT):path.join(__dirname,'e2e.cjs');
+  const test=cp.spawn(process.execPath,[testScript],{cwd:root,env:{...process.env,PFU_TEST_URL:url[0],PFU_TEST_OUTPUT:output},stdio:'inherit'});
+  test.on('close',code=>{finished=true;server.kill('SIGTERM');process.exitCode=code||0;});
+});
+server.on('error',e=>{clearTimeout(timer);console.error(e);process.exitCode=1;});
+server.on('close',code=>{clearTimeout(timer);if(!finished){console.error('Server exited before tests completed',code);process.exitCode=1;}});

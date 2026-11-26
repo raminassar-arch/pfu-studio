@@ -1,0 +1,20 @@
+# Build outputs
+kod/dist/
+*.exe
+
+# User data
+%APPDATA%\PFUStudio/
+PFUStudio/
+data/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+
+# OS
+Thumbs.db
+.DS_Store
+
+# Backup copies created by installer
+_kopia_*

@@ -1,0 +1,126 @@
+// Integration QA. Uses isolated data from a separately started test server.
+const {chromium} = require(process.env.CODEX_PRIMARY_RUNTIME_NODE_MODULES + '/playwright');
+const fs = require('fs');
+const path = require('path');
+const assert = require('assert');
+const base = process.env.PFU_TEST_URL;
+const out = process.env.PFU_TEST_OUTPUT;
+if(!base || !out) throw new Error('Set PFU_TEST_URL and PFU_TEST_OUTPUT');
+fs.mkdirSync(out,{recursive:true});
+(async()=>{
+  const browser=await chromium.launch({headless:true,...(process.env.PFU_CHROMIUM?{executablePath:process.env.PFU_CHROMIUM}:{}),args:['--no-sandbox','--disable-dev-shm-usage']});
+  const context=await browser.newContext({viewport:{width:1440,height:1050},acceptDownloads:true});
+  const page=await context.newPage();
+  const errors=[],external=[];
+  page.on('pageerror',e=>errors.push(e.message));
+  await page.route('**/*',route=>{
+    const u=new URL(route.request().url());
+    if(!['127.0.0.1','localhost'].includes(u.hostname) && ['http:','https:'].includes(u.protocol)){external.push(u.href);return route.abort();}
+    return route.continue();
+  });
+  await page.goto(base);
+  await page.getByRole('heading',{name:'Twoje inwestycje'}).waitFor();
+  await page.screenshot({path:path.join(out,'01-dashboard-empty.png'),fullPage:true});
+  await page.locator('[data-action="new-project"]').first().click();
+  await page.locator('#new-name').fill('Przebudowa biura Żurawia 12');
+  await page.locator('#new-client').fill('Przykładowy Inwestor – test');
+  await page.locator('#new-location').fill('Łódź, ul. Żurawia 12');
+  await page.locator('[data-action="create-project"]').click();
+  await page.locator('[data-field="PFU_0001"]').waitFor();
+  await page.locator('[data-field="PFU_0003"]').fill('Działka 12/3, obręb testowy. Zażółć gęślą jaźń.');
+  await page.locator('[data-action="add-table-row"]').click();
+  await page.locator('textarea[data-field^="X_"]').nth(0).fill('Dodatkowa kategoria');
+  await page.locator('textarea[data-field^="X_"]').nth(1).fill('Roboty testowe');
+  await page.locator('textarea[data-field^="X_"]').nth(2).fill('00000000-0');
+  await page.evaluate(()=>window.PFUStudio.flushSave());
+  await page.reload();
+  // A refresh starts on the project list; persistent project data must be intact.
+  await page.getByRole('heading',{name:'Twoje inwestycje'}).waitFor();
+  await page.getByRole('link',{name:'Przebudowa biura Żurawia 12'}).click();
+  assert((await page.locator('[data-field="PFU_0003"]').inputValue()).includes('Zażółć'));
+  const originalId=await page.evaluate(()=>window.PFUStudio.getProject().id);
+  await page.locator('[data-action="select-section"][data-id="A1"]').click();
+  const a1fields=page.locator('.chapter-body textarea[data-field]');
+  await a1fields.first().fill('Poprawa dostępności oraz warunków pracy. Wymagana weryfikacja parametrów przy odbiorze.');
+  await page.evaluate(()=>window.PFUStudio.flushSave());
+  await page.screenshot({path:path.join(out,'02-editor.png'),fullPage:true});
+  await page.locator('[data-action="select-section"][data-id="A8"]').click();
+  await page.locator('#section-mode').selectOption('nd');
+  await page.locator('#nd-reason').fill('W projekcie testowym nie przewidziano ingerencji w instalacje sanitarne.');
+  await page.evaluate(()=>window.PFUStudio.flushSave());
+  await page.locator('[data-action="add-card"]').click();
+  await page.locator('input[name="card-type"][value="D2"]').check();
+  await page.locator('#card-name').fill('Karta sali spotkań A01');
+  await page.locator('[data-action="create-card"]').click();
+  await page.locator('.chapter-body textarea[data-field]').first().fill('A01 – sala spotkań, parter');
+  await page.evaluate(()=>window.PFUStudio.flushSave());
+  await page.locator('[data-action="add-custom"]').click();
+  await page.locator('#custom-name').fill('Wytyczne operatora');
+  await page.locator('[data-action="create-custom"]').click();
+  await page.locator('#custom-text').fill('Prace prowadzić w uzgodnionych oknach czasowych.\n\nWszystkie próby opisać w protokołach z datą i warunkami pomiaru.');
+  await page.evaluate(()=>window.PFUStudio.flushSave());
+  await page.locator('[data-action="project-tab"][data-tab="preview"]').click();
+  assert((await page.locator('.document-paper').innerText()).includes('Zażółć'));
+  assert((await page.locator('.document-paper').innerText()).includes('Wytyczne operatora'));
+  await page.screenshot({path:path.join(out,'03-preview.png'),fullPage:false});
+  const exportPaths={};
+  for(const format of ['pdf','docx']){
+    await page.locator(`[data-action="export"][data-format="${format}"]`).click();
+    await page.locator('#export-name').fill('PFU_test_polskie_znaki.'+format);
+    const downloaded=page.waitForEvent('download',{timeout:120000});
+    await page.locator('[data-action="confirm-export"]').click();
+    const dl=await downloaded;
+    const file=path.join(out,'PFU_test_polskie_znaki.'+format);
+    await dl.saveAs(file);exportPaths[format]=file;
+    await page.locator('.modal-overlay').waitFor({state:'detached',timeout:120000});
+  }
+  assert(fs.readFileSync(exportPaths.pdf).subarray(0,5).toString()==='%PDF-');
+  assert(fs.readFileSync(exportPaths.docx).subarray(0,2).toString()==='PK');
+  await page.locator('[data-action="project-tab"][data-tab="files"]').click();
+  const fixture=path.join(out,'uzgodnienie-test.txt');fs.writeFileSync(fixture,'Dane testowe: Łódź, źródło, żółć.');
+  const chooser=page.waitForEvent('filechooser');await page.locator('#dropzone').click();await(await chooser).setFiles(fixture);
+  await page.getByRole('heading',{name:'uzgodnienie-test.txt'}).waitFor();
+  const current=await page.evaluate(()=>window.PFUStudio.getProject());assert(current.files.length===3);
+  const backupWait=page.waitForEvent('download');await page.locator('[data-action="project-backup"]').click();const backup=await backupWait;const backupPath=path.join(out,'project-backup.zip');await backup.saveAs(backupPath);
+  await page.screenshot({path:path.join(out,'04-documents.png'),fullPage:true});
+  // Save a reusable template, then verify it is offered for a new project.
+  await page.locator('[data-action="project-tab"][data-tab="project-settings"]').click();
+  await page.locator('[data-action="save-template"]').click();
+  await page.locator('#template-name').fill('Standard biura – test');
+  await page.locator('#keep-values').check();
+  await page.locator('[data-action="confirm-template"]').click();
+  await page.locator('.modal-overlay').waitFor({state:'detached'});
+  await page.locator('.nav-btn[data-page="templates"]').click();
+  await page.getByRole('heading',{name:'Standard biura – test'}).waitFor();
+  await page.locator('.template-card').last().locator('[data-action="new-project"]').click();
+  await page.locator('#new-name').fill('Nowa inwestycja ze standardu');
+  await page.locator('[data-action="create-project"]').click();
+  await page.locator('[data-field="PFU_0001"]').waitFor();
+  const fromTemplate=await page.evaluate(()=>window.PFUStudio.getProject());
+  assert(fromTemplate.name==='Nowa inwestycja ze standardu');assert(fromTemplate.client==='');assert(fromTemplate.files.length===0);assert(fromTemplate.cards.length===1);
+  assert(!fromTemplate.values.PFU_0003, 'Project-specific parcel data must not carry into a template');
+  // Import ZIP as a new project, including generated files and attachment.
+  await page.locator('.nav-btn[data-page="projects"]').click();
+  const importChooser=page.waitForEvent('filechooser');await page.locator('[data-action="import-project"]').click();await(await importChooser).setFiles(backupPath);
+  await page.locator('[data-field="PFU_0001"]').waitFor();
+  const imported=await page.evaluate(()=>window.PFUStudio.getProject());
+  assert(imported.id!==originalId);assert(imported.files.length===3);assert(imported.cards.length===1);assert(imported.customSections[0].text.includes('próby'));
+  // Archive is reversible and retains data.
+  await page.locator('[data-action="project-tab"][data-tab="project-settings"]').click();
+  await page.locator('[data-action="archive-project"]').click();
+  await page.locator('[data-action="filter-projects"][data-filter="archived"]').click();
+  await page.getByRole('link',{name:'Przebudowa biura Żurawia 12',exact:true}).click();
+  await page.locator('[data-action="project-tab"][data-tab="project-settings"]').click();
+  await page.locator('[data-action="archive-project"]').click();
+  await page.locator('[data-action="filter-projects"][data-filter="active"]').click();
+  await page.screenshot({path:path.join(out,'05-dashboard-projects.png'),fullPage:true});
+  // Responsive reading without horizontal page overflow.
+  await page.setViewportSize({width:760,height:1000});
+  await page.screenshot({path:path.join(out,'06-compact.png'),fullPage:true});
+  const overflow=await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+2);
+  assert(!overflow,'Page overflows at compact viewport');
+  assert(errors.length===0,'Browser errors: '+errors.join('; '));assert(external.length===0,'Unexpected external requests');
+  fs.writeFileSync(path.join(out,'e2e-result.json'),JSON.stringify({passed:true,originalId,importedId:imported.id,errors,external,exportPaths,checks:['create','autosave-reload','not-applicable','repeatable-card','custom-section','preview','pdf-export','docx-export','file-attachment','zip-backup','template-save-use','zip-import','archive-restore','responsive','offline-resources']},null,2));
+  console.log(JSON.stringify({passed:true,originalId,importedId:imported.id,errors,external,exportPaths}));
+  await browser.close();
+})().catch(e=>{console.error(e.stack||e);process.exit(1);});
