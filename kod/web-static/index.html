@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="pl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>PFU Studio</title>
+  <link rel="stylesheet" href="style.css?v=1.0.0">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+</head>
+<body>
+  <div id="app"><div class="boot"><span class="brand-icon">P</span><h1>PFU Studio</h1><p>Otwieranie Twojej przestrzeni dokumentów…</p></div></div>
+  <div id="modal-root"></div>
+  <div id="toast" role="status" aria-live="polite"></div>
+
+  <!-- Initialize token before app.js loads (for compatibility) -->
+  <script>
+    (function() {
+      'use strict';
+      // Static version: use a fixed token
+      const token = 'static-web-version-' + Date.now();
+      const params = new URLSearchParams(location.hash.slice(1));
+      const urlToken = params.get('token');
+      if (urlToken) {
+        sessionStorage.setItem('pfu-token', urlToken);
+      } else if (!sessionStorage.getItem('pfu-token')) {
+        sessionStorage.setItem('pfu-token', token);
+      }
+      // Clean URL
+      if (urlToken) history.replaceState(null, '', location.pathname);
+    })();
+  </script>
+
+  <script src="vendor/docx.js?v=1.0.0"></script>
+  <script src="export.js?v=1.0.0"></script>
+  <script src="storage.js?v=1.0.0"></script>
+  <script src="app.js?v=1.0.0"></script>
+</body>
+</html>

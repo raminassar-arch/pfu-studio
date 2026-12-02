@@ -74,6 +74,23 @@ Wyeksportuj projekt jako ZIP i zachowaj pakiet poza katalogiem danych. Aby wczyt
 
 Kopia pojedynczego projektu i kopia wszystkich danych mają różne zastosowania. Do przycisku importu projektu wybieraj ZIP pojedynczego projektu utworzony przez PFU Studio.
 
+## Wersja przeglądarkowa (statyczna)
+
+Oprócz programu EXE repozytorium zawiera w pełni funkcjonalną wersję działającą w przeglądarce — bez serwera i bez instalacji. Nadaje się do publikacji na GitHub Pages i do osadzenia w Google Sites.
+
+| Element | Lokalizacja |
+| --- | --- |
+| Źródła wersji przeglądarkowej | `kod/web-static/` |
+| Gotowa kopia do publikacji | `docs/` (katalog publikowany przez GitHub Pages) |
+| Pomocnik osadzania | `docs/embed.html` |
+| Opis i instrukcja wdrożenia | `kod/web-static/README.md` |
+
+Wersja przeglądarkowa zapisuje projekty, szablony i pliki w pamięci przeglądarki (IndexedDB). Eksport PDF i Word działa lokalnie, tak jak w programie. Kopie zapasowe są zgodne z wersją desktopową — projekt wyeksportowany w przeglądarce można zaimportować w programie i odwrotnie.
+
+Aby opublikować wersję przeglądarkową na GitHub Pages: **Settings → Pages → Deploy from a branch → `main` / `/docs`**. Po zmianach w źródłach zsynchronizuj katalog `docs` skryptem `kod/tools/sync-docs.ps1`.
+
+Ograniczenia: dane są przypisane do jednej przeglądarki i adresu (brak synchronizacji między urządzeniami), a wyczyszczenie danych witryny usuwa projekty. Należy regularnie pobierać kopie ZIP. W trybie prywatnym lub w ramce osadzonej na obcej stronie przeglądarka może ograniczać pamięć.
+
 ## Ręczne odtworzenie kopii wszystkich danych
 
 Pełna kopia ZIP obejmuje foldery `projects` i `templates` oraz plik opisujący kopię. Służy do ręcznego odtworzenia całego zestawu danych przy zamkniętej aplikacji.
