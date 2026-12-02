@@ -89,6 +89,8 @@ Wersja przeglądarkowa zapisuje projekty, szablony i pliki w pamięci przegląda
 
 Aby opublikować wersję przeglądarkową na GitHub Pages: **Settings → Pages → Deploy from a branch → `main` / `/docs`**. Po zmianach w źródłach zsynchronizuj katalog `docs` skryptem `kod/tools/sync-docs.ps1`.
 
+Pierwsza publikacja repozytorium na GitHubie odbywa się jednym skryptem `kod/tools/publish-to-github.ps1` (utworzenie repozytorium, wypchnięcie `main`, włączenie Pages, opcjonalnie ZIP w wydaniu). Skrypt wymaga tokenu GitHuba o zakresie `repo` — szczegóły w `kod/web-static/README.md`.
+
 Ograniczenia: dane są przypisane do jednej przeglądarki i adresu (brak synchronizacji między urządzeniami), a wyczyszczenie danych witryny usuwa projekty. Należy regularnie pobierać kopie ZIP. W trybie prywatnym lub w ramce osadzonej na obcej stronie przeglądarka może ograniczać pamięć.
 
 ## Ręczne odtworzenie kopii wszystkich danych

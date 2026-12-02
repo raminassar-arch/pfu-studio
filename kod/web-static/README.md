@@ -108,6 +108,25 @@ powershell -ExecutionPolicy Bypass -File tools/sync-docs.ps1
 # commit i push
 ```
 
+## Publikacja na GitHubie (pierwsze wdrożenie)
+
+Całość robi jeden skrypt — tworzy repozytorium, wypycha `main`, włącza Pages i opcjonalnie dodaje ZIP do wydania.
+
+1. Wygeneruj token: **github.com/settings/tokens** → *Generate new token (classic)* → zaznacz zakres **`repo`** → skopiuj token.
+2. W oknie PowerShell w katalogu głównym projektu:
+
+```powershell
+$env:GH_TOKEN = "wklej_token"
+powershell -ExecutionPolicy Bypass -File kod\tools\publish-to-github.ps1 -WithRelease
+```
+
+Adresy po publikacji (około 1–2 minuty po włączeniu Pages):
+
+- aplikacja: `https://raminassar-arch.github.io/pfu-studio/`
+- pomocnik osadzania: `https://raminassar-arch.github.io/pfu-studio/embed.html`
+
+Jeśli API odmówi włączenia Pages (np. niepotwierdzony adres e-mail), zrób to ręcznie: **Settings → Pages → Deploy from a branch → `main` / `/docs`**.
+
 ## Autor
 
 **Rami Nassar**, 2026 · **BIM architects & consultants**
