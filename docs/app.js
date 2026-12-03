@@ -19,6 +19,7 @@
     settings:'<path d="M12 3v3m0 12v3M3 12h3m12 0h3M6 6l2 2m8 8 2 2M6 18l2-2m8-8 2-2"/><circle cx="12" cy="12" r="5"/>',
     archive:'<path d="M4 7v14h16V7M3 3h18v4H3zM9 12h6"/>',copy:'<rect x="8" y="8" width="13" height="13" rx="2"/><path d="M16 8V3H3v13h5"/>',
     lock:'<rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 4v3"/>',
+    user:'<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-6 8-6s8 2 8 6"/>',
     exit:'<path d="M10 3H4v18h6m5-5 4-4-4-4M8 12h12"/>',save:'<path d="M5 3h12l4 4v14H3V3h2zm2 0v6h9V3M7 21v-7h10v7"/>',
     file:'<path d="M14 2H5v20h14V7zM14 2v5h5M8 12h8m-8 4h8"/>',shield:'<path d="m12 3 8 3v6c0 4-4 7-8 9-4-2-8-5-8-9V6z"/><path d="m8 12 3 3 5-6"/>',
   };
@@ -114,7 +115,15 @@
 
   function shell(content){
     const nav=state.page==='project'?'projects':state.page;
-    return `<div class="shell"><aside class="rail"><div class="brand"><span class="brand-icon">P</span><div><strong>PFU Studio</strong><small>Od potrzeb do dokumentu</small></div></div><nav class="nav" aria-label="Nawigacja główna">${[['projects','Projekty','projects'],['templates','Szablony','template'],['help','Jak pracować','help'],['settings','Ustawienia','settings']].map(([id,l,ic])=>`<button class="nav-btn ${nav===id?'active':''}" data-action="navigate" data-page="${id}" title="${l}">${icon(ic)}<span>${l}</span></button>`).join('')}</nav><div class="rail-spacer"></div><div class="local-mark"><span class="dot"></span>Dane na Twoim komputerze<br>Pracujesz lokalnie, także offline.</div><button class="nav-btn quit" data-action="quit" title="Zakończ pracę">${icon('exit')}<span>Zakończ pracę</span></button><div class="rail-foot">PFU Studio · 1.0</div></aside><main class="workspace"><div class="topbar"><div class="topbar-title">${state.page==='project'?`<button class="icon-btn" data-action="navigate" data-page="projects" aria-label="Wróć do projektów">${icon('back')}</button>Projekty <span>/</span> <strong>${esc(state.project.name)}</strong>`:'Twoja przestrzeń dokumentów'}</div><div class="status-inline">${state.page==='project'?'<span class="save-state"></span>':icon('lock')+'<span>Tryb lokalny</span>'}</div></div>${content}</main></div>`;
+    const titles={projects:'Projekty',templates:'Szablony',help:'Jak pracować',settings:'Ustawienia'};
+    const label=state.page==='project'?(state.project?.name||'Projekt'):(titles[state.page]||'Twoja przestrzeń dokumentów');
+    const crumb=state.page==='project'
+      ?`<span class="muted">PFU Studio</span><span class="sep">/</span><button class="crumb-link" data-action="navigate" data-page="projects">Projekty</button><span class="sep">/</span><strong>${esc(label)}</strong>`
+      :`<span class="muted">PFU Studio</span><span class="sep">/</span><strong>${esc(label)}</strong>`;
+    const projectMenuItem=state.page==='project'?`<button class="menu-item" data-action="project-backup">${icon('save')}Kopia bieżącego projektu</button>`:'';
+    const projectPill=state.page==='project'?`<span class="top-project" title="${esc(label)}">${icon('folder')}<span>${esc(label)}</span></span>`:'';
+    const topbar=`<header class="topbar" role="banner"><div class="crumb">${crumb}</div><div class="top-actions"><div class="search top-search">${icon('search')}<input id="top-search" aria-label="Szukaj inwestycji" placeholder="Szukaj inwestycji…" value="${esc(state.projectSearch)}"></div><button class="btn ghost sm icon-only" data-action="new-project" title="Nowy projekt" aria-label="Nowy projekt">${icon('plus')}</button><button class="btn ghost sm icon-only" data-action="import-project" title="Importuj projekt ZIP" aria-label="Importuj projekt ZIP">${icon('upload')}</button><button class="btn ghost sm icon-only" data-action="global-backup" title="Kopia wszystkich danych" aria-label="Kopia wszystkich danych">${icon('download')}</button><button class="btn ghost sm icon-only" data-action="help" title="Pomoc" aria-label="Pomoc">${icon('help')}</button><details class="menu"><summary class="btn ghost sm">Projekt ▾</summary><div class="menu-body"><button class="menu-item" data-action="new-project">${icon('plus')}Nowy projekt</button><button class="menu-item" data-action="import-project">${icon('upload')}Wczytaj projekt z ZIP…</button>${projectMenuItem}<button class="menu-item" data-action="global-backup">${icon('download')}Kopia wszystkich danych</button><button class="menu-item" data-action="navigate" data-page="settings">${icon('settings')}Ustawienia</button><button class="menu-item" data-action="quit">${icon('exit')}Zakończ pracę</button></div></details>${projectPill}<span class="top-user" title="Bez logowania — dane są zapisywane lokalnie w tej przeglądarce">${icon('user')}<span>Tryb lokalny</span></span>${state.page==='project'?'<span class="save-state"></span>':''}</div></header>`;
+    return `<div class="shell"><aside class="rail"><div class="brand"><span class="brand-icon">P</span><div><strong>PFU Studio</strong><small>Od potrzeb do dokumentu</small></div></div><nav class="nav" aria-label="Nawigacja główna">${[['projects','Projekty','projects'],['templates','Szablony','template'],['help','Jak pracować','help'],['settings','Ustawienia','settings']].map(([id,l,ic])=>`<button class="nav-btn ${nav===id?'active':''}" data-action="navigate" data-page="${id}" title="${l}">${icon(ic)}<span>${l}</span></button>`).join('')}</nav><div class="rail-spacer"></div><div class="local-mark"><span class="dot"></span>Dane na Twoim komputerze<br>Pracujesz lokalnie, także offline.</div><button class="nav-btn quit" data-action="quit" title="Zakończ pracę">${icon('exit')}<span>Zakończ pracę</span></button><div class="rail-foot">PFU Studio · 1.0</div></aside><main class="workspace">${topbar}${content}</main></div>`;
   }
   function render(){
     let content;
@@ -332,9 +341,22 @@
     if(name==='confirm-quit'){await flushSave();closeModal();toast('Wszystkie zmiany są zapisane. Możesz zamknąć kartę.');return;}
   }
   document.addEventListener('click',async e=>{const el=e.target.closest('[data-action]');if(!el||el.disabled)return;e.preventDefault();const context=state.modal;try{await action(el.dataset.action,el);}catch(err){const me=state.modal===context?$('#modal-error'):null;if(me)me.textContent=err.message;else toast(err.message,true);}});
-  document.addEventListener('input',e=>{
+  document.addEventListener('click',e=>{if(e.target.closest('.menu-item')){const d=document.querySelector('details.menu[open]');if(d)d.open=false;}});
+  document.addEventListener('input',async e=>{
     const el=e.target;
-    if(el.id==='project-search'){state.projectSearch=el.value;$('#projects-panel').innerHTML=projectRows();return;}
+    if(el.id==='top-search'){
+      const q=el.value;
+      state.projectSearch=q;
+      if(state.page!=='projects'){
+        await flushSave();
+        state.page='projects';state.outlineSearch='';state.project=null;render();window.scrollTo(0,0);
+        const top=$('#top-search');if(top){top.value=q;top.focus();top.setSelectionRange(q.length,q.length);}
+      }
+      const other=$('#project-search');if(other)other.value=q;
+      const panel=$('#projects-panel');if(panel)panel.innerHTML=projectRows();
+      return;
+    }
+    if(el.id==='project-search'){state.projectSearch=el.value;const t=$('#top-search');if(t)t.value=el.value;$('#projects-panel').innerHTML=projectRows();return;}
     if(el.id==='outline-search'){state.outlineSearch=el.value;$('#outline-list').innerHTML=renderOutline();return;}
     if(el.dataset.field){let values;if(el.dataset.scope==='main')values=state.project.values;else values=state.project.cards.find(c=>c.id===el.dataset.scope).values;values[el.dataset.field]=el.value;el.closest('.field')?.classList.toggle('is-filled',!!el.value.trim());if(el.dataset.scope==='main'){const map=state.template.fieldMap;if(el.dataset.field===map.projectName)state.project.name=el.value.trim()||'Projekt bez nazwy';if(el.dataset.field===map.client)state.project.client=el.value;if(el.dataset.field===map.location)state.project.location=el.value;if(el.dataset.field===map.date)state.project.documentDate=el.value;}setDirty();return;}
     if(el.id==='nd-reason'){const s=currentSection();state.project.sectionState[s.id]={...s.config,reason:el.value};setDirty();}
