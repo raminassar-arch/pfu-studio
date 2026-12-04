@@ -5,6 +5,10 @@
   const esc = x => String(x ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const clone = x => JSON.parse(JSON.stringify(x));
   const uid = () => crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2);
+  const APP = {name:'PFU Studio', version:'1.2.0', standard:'1.0', author:'Rami Nassar', company:'BIM architects & consultants', email:'raminassar.arch@gmail.com', year:'2026', credit:'© 2026 Rami Nassar', tagline:'Program funkcjonalno-użytkowy — od potrzeb do dokumentu', edition:'Wersja przeglądarkowa'};
+  const DEMO_USERS = [{login:'Rami93', password:'test', display:'Rami Nassar'}];
+  const SESSION_KEY = 'pfu-session';
+  const MAX_PROJECTS = 10;
   const icons = {
     projects:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 9h18M8 5V3m8 2V3"/>',
     template:'<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8m-8 4h5"/>',
@@ -22,6 +26,7 @@
     user:'<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-6 8-6s8 2 8 6"/>',
     exit:'<path d="M10 3H4v18h6m5-5 4-4-4-4M8 12h12"/>',save:'<path d="M5 3h12l4 4v14H3V3h2zm2 0v6h9V3M7 21v-7h10v7"/>',
     file:'<path d="M14 2H5v20h14V7zM14 2v5h5M8 12h8m-8 4h8"/>',shield:'<path d="m12 3 8 3v6c0 4-4 7-8 9-4-2-8-5-8-9V6z"/><path d="m8 12 3 3 5-6"/>',
+    info:'<circle cx="12" cy="12" r="10"/><path d="M12 16v-4m0-4h.01"/>',
   };
   const iconTone = {
     plus:'ico-new', upload:'ico-import', download:'ico-backup', save:'ico-save',
@@ -29,13 +34,27 @@
     user:'ico-user', lock:'ico-user', check:'ico-ok', close:'ico-danger',
     search:'ico-search', projects:'ico-projects', template:'ico-template',
     edit:'ico-edit', eye:'ico-view', archive:'ico-archive', copy:'ico-copy',
-    shield:'ico-shield', arrow:'ico-arrow', back:'ico-back', more:'ico-more', file:'ico-file'
+    shield:'ico-shield', arrow:'ico-arrow', back:'ico-back', more:'ico-more', file:'ico-file', info:'ico-help'
   };
   const icon = (n, cls='') => `<svg aria-hidden="true" class="icon ${cls} ${iconTone[n]||''}" viewBox="0 0 24 24">${icons[n] || icons.file}</svg>`;
-  const state = {page:'projects',tab:'editor',template:null,projects:[],templates:[],project:null,section:'cover',showHelp:true,projectFilter:'active',projectSearch:'',outlineSearch:'',app:{},dirty:false,saving:false,saveError:'',saveConflict:null,editSerial:0,modal:null};
+  const state = {page:'projects',tab:'editor',template:null,projects:[],templates:[],project:null,section:'cover',showHelp:true,projectFilter:'active',projectSearch:'',outlineSearch:'',app:{},dirty:false,saving:false,saveError:'',saveConflict:null,editSerial:0,modal:null,auth:null,loginError:''};
   let token = new URLSearchParams(location.hash.slice(1)).get('token') || sessionStorage.getItem('pfu-token') || '';
   if(token){sessionStorage.setItem('pfu-token', token);history.replaceState(null,'',location.pathname);}
   let saveTimer, savingPromise, toastTimer;
+
+  function readSession(){try{const raw=sessionStorage.getItem(SESSION_KEY)||localStorage.getItem(SESSION_KEY);if(!raw)return null;const s=JSON.parse(raw);return s&&s.login?s:null;}catch{return null;}}
+  function writeSession(session,remember){sessionStorage.removeItem(SESSION_KEY);localStorage.removeItem(SESSION_KEY);(remember?localStorage:sessionStorage).setItem(SESSION_KEY,JSON.stringify(session));}
+  function clearSession(){sessionStorage.removeItem(SESSION_KEY);localStorage.removeItem(SESSION_KEY);}
+  function currentUser(){return state.auth;}
+  function loginUser(login,password,remember){
+    const found=DEMO_USERS.find(u=>u.login.toLowerCase()===String(login||'').trim().toLowerCase()&&u.password===String(password||''));
+    if(!found) return null;
+    const session={login:found.login,display:found.display,at:new Date().toISOString()};
+    writeSession(session,remember); state.auth=session; state.loginError=''; return session;
+  }
+  function logoutUser(){clearSession(); state.auth=null; state.page='projects'; state.project=null; state.modal=null; renderLogin('');}
+  function projectCount(){return state.projects.length;}
+  function canCreateProject(){return projectCount() < MAX_PROJECTS;}
   const date = (v, time=false) => v ? new Date(v).toLocaleString('pl-PL',time?{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'}:{day:'2-digit',month:'2-digit',year:'numeric'}) : '—';
   const bytes = n => n > 1048576 ? (n/1048576).toFixed(1)+' MB' : Math.max(1,Math.round(n/1024))+' KB';
   const groups = {meta:'Dane dokumentu',opis:'A · Część opisowa',informacje:'B · Część informacyjna',moduly:'C · Moduły branżowe',karty:'D · Karty i zestawienia',pomoc:'Materiały pomocnicze'};
@@ -123,17 +142,32 @@
 
   function shell(content){
     const nav=state.page==='project'?'projects':state.page;
-    const titles={projects:'Projekty',templates:'Szablony',help:'Jak pracować',settings:'Ustawienia'};
+    const titles={projects:'Projekty',templates:'Szablony',help:'Jak pracować',settings:'Ustawienia i informacje'};
     const label=state.page==='project'?(state.project?.name||'Projekt'):(titles[state.page]||'Twoja przestrzeń dokumentów');
     const crumb=state.page==='project'
-      ?`<span class="muted">PFU Studio</span><span class="sep">/</span><button class="crumb-link" data-action="navigate" data-page="projects">Projekty</button><span class="sep">/</span><strong>${esc(label)}</strong>`
-      :`<span class="muted">PFU Studio</span><span class="sep">/</span><strong>${esc(label)}</strong>`;
+      ?`<span class="muted">${esc(APP.name)}</span><span class="sep">/</span><button class="crumb-link" data-action="navigate" data-page="projects">Projekty</button><span class="sep">/</span><strong>${esc(label)}</strong>`
+      :`<span class="muted">${esc(APP.name)}</span><span class="sep">/</span><strong>${esc(label)}</strong>`;
     const navItems=[['projects','Projekty','projects'],['templates','Szablony','template'],['help','Jak pracować','help'],['settings','Ustawienia','settings']];
     const topNav=navItems.map(([id,l,ic])=>`<button class="top-nav-btn ${nav===id?'active':''}" data-action="navigate" data-page="${id}" title="${l}" ${nav===id?'aria-current="page"':''}>${icon(ic)}<span>${l}</span></button>`).join('');
     const projectMenuItem=state.page==='project'?`<button class="menu-item" data-action="project-backup">${icon('save')}Kopia bieżącego projektu</button>`:'';
     const savePill=state.page==='project'?'<span class="save-state top-save"></span>':'';
-    const topbar=`<header class="topbar" role="banner"><div class="topbar-row topbar-primary"><nav class="top-nav" aria-label="Nawigacja główna">${topNav}</nav><div class="top-user-area"><span class="top-user" title="Bez logowania — dane są zapisywane lokalnie w tej przeglądarce">${icon('user')}<span>Tryb lokalny</span></span><button class="btn ghost sm icon-only top-logout" data-action="quit" title="Zakończ pracę" aria-label="Zakończ pracę">${icon('exit')}</button></div></div><div class="topbar-row topbar-secondary"><div class="crumb">${crumb}</div><div class="top-search-wrap"><div class="search top-search">${icon('search')}<input id="top-search" aria-label="Szukaj inwestycji" placeholder="Szukaj inwestycji…" value="${esc(state.projectSearch)}"></div><kbd class="search-hint" title="Skrót klawiaturowy: /">/</kbd></div><div class="top-actions"><button class="btn ghost sm top-backup" data-action="global-backup" title="Kopia wszystkich danych" aria-label="Kopia wszystkich danych">${icon('download')}<span>Kopia ZIP</span></button><span class="top-sep"></span><button class="btn ghost sm icon-only quick" data-action="new-project" title="Nowy projekt" aria-label="Nowy projekt">${icon('plus')}</button><button class="btn ghost sm icon-only quick" data-action="help" title="Pomoc" aria-label="Pomoc">${icon('help')}</button><details class="menu"><summary class="btn ghost sm" title="Menu projektu">${icon('settings')}<span>Projekt ▾</span></summary><div class="menu-body"><button class="menu-item" data-action="new-project">${icon('plus')}Nowy projekt</button><button class="menu-item" data-action="import-project">${icon('upload')}Wczytaj projekt z ZIP…</button><button class="menu-item" data-action="help">${icon('help')}Pomoc</button>${projectMenuItem}<button class="menu-item" data-action="global-backup">${icon('download')}Kopia wszystkich danych</button><button class="menu-item" data-action="navigate" data-page="settings">${icon('settings')}Ustawienia</button><button class="menu-item" data-action="quit">${icon('exit')}Zakończ pracę</button></div></details>${savePill}</div></div></header>`;
-    return `<div class="shell"><aside class="rail"><div class="brand"><span class="brand-icon">P</span><div><strong>PFU Studio</strong><small>Od potrzeb do dokumentu</small></div></div><div class="rail-spacer"></div><div class="local-mark"><span class="dot"></span>Dane na Twoim komputerze<br>Pracujesz lokalnie, także offline.</div><button class="nav-btn quit" data-action="quit" title="Zakończ pracę">${icon('exit')}<span>Zakończ pracę</span></button><div class="rail-foot">PFU Studio · 1.0</div></aside><main class="workspace">${topbar}${content}</main></div>`;
+    const user=currentUser();
+    const topbar=`<header class="topbar" role="banner"><div class="topbar-row topbar-primary"><nav class="top-nav" aria-label="Nawigacja główna">${topNav}</nav><div class="top-user-area"><span class="top-user" title="Zalogowano jako ${esc(user?.login||'')}">${icon('user')}<span>${esc(user?.display||user?.login||'Użytkownik')}</span></span><button class="btn ghost sm top-logout-btn" data-action="logout" title="Wyloguj się">${icon('exit')}<span>Wyloguj</span></button></div></div><div class="topbar-row topbar-secondary"><div class="crumb">${crumb}</div><div class="top-search-wrap"><div class="search top-search">${icon('search')}<input id="top-search" aria-label="Szukaj inwestycji" placeholder="Szukaj inwestycji…" value="${esc(state.projectSearch)}"></div><kbd class="search-hint" title="Skrót klawiaturowy: /">/</kbd></div><div class="top-actions"><button class="btn ghost sm top-backup" data-action="global-backup" title="Kopia wszystkich danych" aria-label="Kopia wszystkich danych">${icon('download')}<span>Kopia ZIP</span></button><span class="top-sep"></span><button class="btn ghost sm icon-only quick" data-action="new-project" title="Nowy projekt" aria-label="Nowy projekt">${icon('plus')}</button><button class="btn ghost sm icon-only quick" data-action="help" title="Pomoc" aria-label="Pomoc">${icon('help')}</button><details class="menu"><summary class="btn ghost sm" title="Menu">${icon('settings')}<span>Menu ▾</span></summary><div class="menu-body"><button class="menu-item" data-action="new-project">${icon('plus')}Nowy projekt</button><button class="menu-item" data-action="import-project">${icon('upload')}Wczytaj projekt z ZIP…</button><button class="menu-item" data-action="help">${icon('help')}Pomoc</button>${projectMenuItem}<button class="menu-item" data-action="global-backup">${icon('download')}Kopia wszystkich danych</button><button class="menu-item" data-action="navigate" data-page="settings">${icon('settings')}Ustawienia i informacje</button><div class="menu-sep"></div><button class="menu-item menu-danger" data-action="logout">${icon('exit')}Wyloguj się</button></div></details>${savePill}</div></div></header>`;
+    return `<div class="shell"><main class="workspace">${topbar}${content}</main></div>`;
+  }
+  function renderLogin(error=''){
+    document.body.classList.add('login-page');
+    document.body.classList.remove('app-page');
+    $('#modal-root').innerHTML='';
+    $('#app').innerHTML=`<div class="login-wrap"><div class="login-brand"><span class="login-logo">P</span><div><h1>${esc(APP.name)}</h1><p class="lead">${esc(APP.tagline)}</p></div></div><section class="login-card"><form id="login-form" autocomplete="on"><h2>Zaloguj się</h2><p class="muted">Wpisz login i hasło, aby rozpocząć pracę.</p>${error?`<div class="login-error" role="alert">${esc(error)}</div>`:''}<div class="field"><label for="login-name">Login</label><input id="login-name" name="login" autocomplete="username" placeholder="np. Rami93" required></div><div class="field"><label for="login-password">Hasło</label><input id="login-password" name="password" type="password" autocomplete="current-password" placeholder="Hasło" required></div><label class="toggle login-remember"><input id="login-remember" name="remember" type="checkbox">Zapamiętaj mnie</label><button class="btn gold login-submit" type="submit">${icon('lock')}Zaloguj się</button><p class="login-hint">Dostęp demonstracyjny: konto <code>Rami93</code> / hasło <code>test</code>. Logowanie w tej wersji jest lokalne — bez serwera i zewnętrznego uwierzytelniania.</p></form></section><div class="login-foot"><span>${esc(APP.name)} · ${esc(APP.version)} · ${esc(APP.edition)}</span><span>${esc(APP.credit)}</span></div></div>`;
+    setTimeout(()=>$('#login-name')?.focus(),30);
+  }
+  function submitLogin(){
+    const login=$('#login-name')?.value||'', password=$('#login-password')?.value||'', remember=!!$('#login-remember')?.checked;
+    const session=loginUser(login,password,remember);
+    if(!session){renderLogin('Nieprawidłowy login lub hasło.');return;}
+    document.body.classList.remove('login-page');document.body.classList.add('app-page');
+    state.page='projects';state.project=null;render();window.scrollTo(0,0);toast(`Witaj, ${session.display}!`);
   }
   function render(){
     let content;
@@ -146,7 +180,9 @@
   }
   function renderProjects(){
     const active=state.projects.filter(p=>!p.archived),finished=active.filter(p=>progress(p).percent===100),allfiles=active.reduce((n,p)=>n+(p.files?.length||0),0);
-    return `<div class="content"><div class="page-head"><div><div class="eyebrow">Przestrzeń robocza</div><h1>Twoje inwestycje</h1><p>Jeden standard PFU. Wszystkie projekty, ustalenia i dokumenty w jednym miejscu.</p></div><div class="actions">${btn('new-project','Nowy projekt','plus','primary')}</div></div><div class="stats"><div class="stat"><div class="stat-icon">${icon('projects')}</div><div><div class="stat-number">${active.length}</div><div class="stat-label">Aktywne projekty</div></div></div><div class="stat"><div class="stat-icon">${icon('check')}</div><div><div class="stat-number">${finished.length}</div><div class="stat-label">Uzupełnione formularze</div></div></div><div class="stat"><div class="stat-icon">${icon('folder')}</div><div><div class="stat-number">${allfiles}</div><div class="stat-label">Zapisane dokumenty</div></div></div></div><div class="sectionbar"><div class="segmented"><button data-action="filter-projects" data-filter="active" class="${state.projectFilter==='active'?'active':''}">Aktywne</button><button data-action="filter-projects" data-filter="archived" class="${state.projectFilter==='archived'?'active':''}">Archiwum</button></div><div class="actions">${btn('import-project','Import ZIP','upload','')}</div></div><div class="panel" id="projects-panel">${projectRows()}</div><div class="intro-strip">${icon('template')}<div><strong>Struktura jest gotowa. Ty określasz wymagania.</strong><p>Szablon zawiera metrykę, 18 rozdziałów głównych, moduły branżowe i osiem rodzajów kart. Dobierz zakres do inwestycji, uzupełnij pola i wygeneruj dokument.</p></div></div></div>`;
+    const total=state.projects.length,limitLeft=Math.max(0,MAX_PROJECTS-total);
+    const limitNote=`${total} / ${MAX_PROJECTS} projektów wykorzystanych${limitLeft?` · pozostało ${limitLeft}`:' · osiągnięto limit'}`;
+    return `<div class="content"><div class="page-head"><div><div class="eyebrow">Przestrzeń robocza</div><h1>Twoje inwestycje</h1><p>Jeden standard PFU. Wszystkie projekty, ustalenia i dokumenty w jednym miejscu.</p><div class="limit-note ${limitLeft?'':'limit-note-full'}">${icon(limitLeft?'folder':'lock')}<span>${esc(limitNote)}</span></div></div><div class="actions">${btn('new-project','Nowy projekt','plus','primary',!limitLeft?'disabled':'')}</div></div><div class="stats"><div class="stat"><div class="stat-icon">${icon('projects')}</div><div><div class="stat-number">${active.length}</div><div class="stat-label">Aktywne projekty</div></div></div><div class="stat"><div class="stat-icon">${icon('check')}</div><div><div class="stat-number">${finished.length}</div><div class="stat-label">Uzupełnione formularze</div></div></div><div class="stat"><div class="stat-icon">${icon('folder')}</div><div><div class="stat-number">${allfiles}</div><div class="stat-label">Zapisane dokumenty</div></div></div></div><div class="sectionbar"><div class="segmented"><button data-action="filter-projects" data-filter="active" class="${state.projectFilter==='active'?'active':''}">Aktywne</button><button data-action="filter-projects" data-filter="archived" class="${state.projectFilter==='archived'?'active':''}">Archiwum</button></div><div class="actions">${btn('import-project','Import ZIP','upload','')}</div></div><div class="panel" id="projects-panel">${projectRows()}</div><div class="intro-strip">${icon('template')}<div><strong>Struktura jest gotowa. Ty określasz wymagania.</strong><p>Szablon zawiera metrykę, 18 rozdziałów głównych, moduły branżowe i osiem rodzajów kart. Dobierz zakres do inwestycji, uzupełnij pola i wygeneruj dokument.</p></div></div></div>`;
   }
   function projectRows(){
     const ps=state.projects.filter(p=>(state.projectFilter==='archived'?!!p.archived:!p.archived)&&[p.name,p.client,p.location].join(' ').toLocaleLowerCase('pl').includes(state.projectSearch.toLocaleLowerCase('pl'))).sort((a,b)=>(b.updatedAt||'').localeCompare(a.updatedAt||''));
@@ -205,7 +241,26 @@
   function renderPreview(){const model=buildModel();const rr=runs=>(runs||[]).map(r=>r.missing?`<span class="doc-missing">${esc(r.text)}</span>`:r.bold?`<strong>${esc(r.text)}</strong>`:esc(r.text)).join('');const block=b=>b.type==='heading'?`<h3>${esc(b.text)}</h3>`:b.type==='table'?`<table><thead><tr>${b.headers.map(c=>`<th>${rr(c.runs)}</th>`).join('')}</tr></thead><tbody>${b.rows.map(row=>`<tr>${row.map(c=>`<td>${rr(c.runs)}</td>`).join('')}</tr>`).join('')}</tbody></table>`:`<p>${rr(b.runs)}</p>`;return `<div class="preview-shell"><div class="preview-toolbar"><span>${model.sections.length} rozdziałów · Podgląd treści przed eksportem</span><span class="badge ${model.draft?'draft':'good'}">${model.draft?'Wersja robocza':'Pola uzupełnione'}</span></div><article class="document-paper"><h1>${model.title}</h1><div class="cover-name">${esc(model.projectName)}</div><div class="doc-meta">Zamawiający: ${esc(model.client||'do uzupełnienia')}<br>Lokalizacja: ${esc(model.location||'do uzupełnienia')}<br>Data: ${esc(model.date)} · Wersja ${esc(model.version)}${model.draft?'<br><strong>WERSJA ROBOCZA</strong>':''}</div>${model.sections.map(s=>`<section><h2>${esc(s.title)}</h2>${s.blocks.map(block).join('')}</section>`).join('')}</article></div>`;}
   function renderFiles(){const fs=state.project.files||[],exports=fs.filter(f=>f.kind==='export'),attachments=fs.filter(f=>f.kind!=='export');const cards=arr=>arr.length?`<div class="file-grid">${arr.map(f=>`<article class="file-card"><div class="file-type ${f.name.toLowerCase().endsWith('.pdf')?'pdf':''}">${esc(f.name.split('.').pop().slice(0,5).toUpperCase())}</div><div class="file-info"><h3>${esc(f.name)}</h3><p>${bytes(f.size)} · ${date(f.createdAt)}</p>${btn('download-file','Pobierz','download','small',`data-id="${esc(f.id)}"`)}</div></article>`).join('')}</div>`:'<p class="muted" style="font-size:13px;padding:15px 0 24px">Brak dokumentów w tej sekcji.</p>';return `<div class="content"><div class="sectionbar"><div><h2>Dokumenty projektu</h2><p class="hint">Eksporty i materiały źródłowe są zapisane razem z inwestycją.</p></div>${btn('project-backup','Kopia projektu ZIP','download','')}</div><div class="dropzone" data-action="upload-files" tabindex="0" role="button" aria-label="Dodaj załączniki" id="dropzone">${icon('upload')}<strong>Dodaj materiały do projektu</strong><p>Przeciągnij pliki tutaj lub kliknij, aby wybrać. Do 50 MB na plik.</p></div><h3 style="margin-bottom:15px">Wygenerowane dokumenty <span class="badge">${exports.length}</span></h3>${cards(exports)}<h3 style="margin:28px 0 15px">Załączniki i dane wejściowe <span class="badge">${attachments.length}</span></h3>${cards(attachments)}<div class="intro-strip">${icon('folder')}<div><strong>Załączniki pozostają osobnymi dokumentami.</strong><p>Nie są automatycznie scalane z PDF ani Wordem. W PFU opisz ich status i wpisz je do rejestru dokumentów; kopia projektu ZIP zawiera wszystkie pliki.</p></div></div></div>`;}
   function renderProjectSettings(){const p=state.project;return `<div class="content" style="max-width:1100px"><div class="settings-block"><h3>Informacje o projekcie</h3><div class="settings-grid"><div class="field"><label for="project-version">Wersja dokumentu</label><input id="project-version" value="${esc(p.version||'1.0')}"></div><div class="field"><label for="project-date">Data opracowania</label><input id="project-date" value="${esc(p.documentDate||'')}"></div></div><div class="field"><label for="project-description">Opis pomocniczy</label><textarea id="project-description" placeholder="Krótki opis, który pojawi się pod tytułem dokumentu.">${esc(p.description||'')}</textarea></div><p>Nazwę, lokalizację i zamawiającego zmienisz w metryce dokumentu.</p>${btn('select-section','Przejdź do metryki','edit','','data-id="cover"')}</div><div class="settings-grid"><div class="settings-block"><h3>Wykorzystaj ponownie</h3><p>Zapisz układ jako szablon dla kolejnych inwestycji. Zdecydujesz, czy zachować również wpisane wymagania.</p>${btn('save-template','Zapisz jako szablon','template','soft')}</div><div class="settings-block"><h3>Kopia i przenoszenie</h3><p>Pobierz kopię projektu razem z załącznikami. Plik ZIP można zaimportować w innej instalacji PFU Studio.</p>${btn('project-backup','Pobierz kopię ZIP','download','')}</div></div><div class="settings-block"><h3>${p.archived?'Projekt w archiwum':'Archiwizacja projektu'}</h3><p>${p.archived?'Możesz przywrócić projekt do aktywnej listy.':'Przenieś zakończoną inwestycję do archiwum. Dane i dokumenty zostaną zachowane.'}</p>${btn('archive-project',p.archived?'Przywróć projekt':'Przenieś do archiwum','archive','')}</div></div>`;}
-  function renderSettings(){return `<div class="content" style="max-width:1100px"><div class="page-head"><div><div class="eyebrow">Ustawienia</div><h1>Twoje dane</h1><p>Aplikacja zapisuje dane lokalnie w przeglądarce. Regularna kopia pozwoli przenieść pracę na inny komputer.</p></div></div><div class="settings-block"><h3>Miejsce zapisu</h3><p>Projekty, szablony i pliki są przechowywane w pamięci tej przeglądarki (IndexedDB). Wyczyszczenie danych witryny usuwa zapisane projekty — rób kopie zapasowe.</p><div class="path">${esc(state.app.dataDir||'Pamięć przeglądarki (IndexedDB)')}</div><div class="actions" style="margin-top:17px">${btn('open-data-folder','Gdzie są moje dane?','folder','')}${btn('global-backup','Kopia wszystkich danych','download','soft')}</div></div><div class="settings-block"><h3>Import projektu</h3><p>Wczytaj kopię ZIP utworzoną przez przycisk „Kopia projektu”. Import tworzy nowy projekt i zachowuje istniejące dane.</p>${btn('import-project','Wczytaj projekt ZIP','upload','')}</div><div class="settings-block"><h3>Standard i działanie aplikacji</h3><p>PFU Studio ${esc(state.app.version||'1.0.0')} · standard PFU ${esc(state.template.version)}. Aplikacja nie ocenia zgodności prawnej ani poprawności technicznej wpisanych danych. Wskaźnik uzupełnienia informuje o wypełnieniu pól.</p><p>To wersja przeglądarkowa: dane zapisują się w tej przeglądarce, a nie na serwerze. Aby zakończyć pracę, wystarczy zamknąć kartę — zapisane projekty pozostaną dostępne po ponownym otwarciu strony.</p>${btn('quit','Zakończ pracę','exit','')}</div></div>`;}
+  function renderSettings(){
+    const count=projectCount();
+    return `<div class="content" style="max-width:1100px"><div class="page-head"><div><div class="eyebrow">Ustawienia</div><h1>Ustawienia i informacje</h1><p>Zarządzaj danymi, kopiami i sprawdź informacje o programie.</p></div></div>
+    <div class="about-hero"><span class="brand-mark big">P</span><div><h1>${esc(APP.name)}</h1><p class="lead">${esc(APP.tagline)}</p><p class="muted">${esc(APP.edition)} · wersja ${esc(APP.version)} · standard PFU ${esc(APP.standard)}</p></div></div>
+    <div class="grid-2">
+      <section class="card settings-block"><div class="card-head"><h2>O programie</h2></div><div class="kv-list">
+        <div class="kv"><span>Program</span><strong>${esc(APP.name)}</strong></div>
+        <div class="kv"><span>Wersja</span><strong>${esc(APP.version)}</strong></div>
+        <div class="kv"><span>Standard</span><strong>PFU ${esc(APP.standard)}</strong></div>
+        <div class="kv"><span>Autor</span><strong>${esc(APP.author)}</strong></div>
+        <div class="kv"><span>Firma</span><strong>${esc(APP.company)}</strong></div>
+        <div class="kv"><span>Kontakt</span><strong><a href="mailto:${esc(APP.email)}">${esc(APP.email)}</a></strong></div>
+        <div class="kv"><span>Limit projektów</span><strong>${count} / ${MAX_PROJECTS}</strong></div>
+      </div><p class="hint" style="margin-top:14px">Aplikacja wspiera przygotowanie Programu Funkcjonalno-Użytkowego. Nie ocenia zgodności prawnej ani poprawności technicznej wpisanych danych.</p></section>
+      <section class="card settings-block"><div class="card-head"><h2>Dostęp i dane</h2></div><p>Wersja web działa lokalnie w przeglądarce (IndexedDB). Logowanie na tym ekranie jest lokalnym zabezpieczeniem dostępu w tej wersji demonstracyjnej — bez serwera i bez zewnętrznego uwierzytelniania.</p><p class="muted" style="font-size:.84rem;margin-top:10px">Projekty i załączniki są zapisywane w pamięci tej przeglądarki na tym urządzeniu. Przed wyczyszczeniem danych przeglądarki wykonaj kopię ZIP.</p><div class="actions" style="margin-top:17px">${btn('global-backup','Kopia wszystkich danych','download','gold')}${btn('logout','Wyloguj się','exit','')}</div></section>
+    </div>
+    <div class="settings-block"><h3>Miejsce zapisu</h3><p>Projekty, szablony i pliki są przechowywane w pamięci tej przeglądarki (IndexedDB). Wyczyszczenie danych witryny usuwa zapisane projekty — rób kopie zapasowe.</p><div class="path">${esc(state.app.dataDir||'Pamięć przeglądarki (IndexedDB)')}</div><div class="actions" style="margin-top:17px">${btn('global-backup','Kopia wszystkich danych','download','soft')}</div></div>
+    <div class="settings-block"><h3>Import projektu</h3><p>Wczytaj kopię ZIP utworzoną przez przycisk „Kopia projektu”. Import tworzy nowy projekt i zachowuje istniejące dane.</p>${btn('import-project','Wczytaj projekt ZIP','upload','')}</div>
+    <div class="settings-block"><h3>Standard i zakres</h3><p>${esc(APP.name)} ${esc(APP.version)} · standard PFU ${esc(APP.standard)}. Wskaźnik uzupełnienia informuje o wypełnieniu pól, nie zastępuje sprawdzenia merytorycznego.</p><p class="muted" style="font-size:.84rem;margin-top:8px">${esc(APP.credit)} · ${esc(APP.company)}</p></div></div>`;
+  }
   function renderHelp(){return `<div class="content help-layout"><div class="eyebrow">Krótki przewodnik</div><h1>Od potrzeb do gotowego PFU</h1><p class="muted" style="margin-top:13px">Pracuj na jednym wzorcu, zachowując osobne dane każdej inwestycji. Dokumenty wygenerujesz wtedy, gdy będą potrzebne.</p><div class="steps">${[
     ['Utwórz inwestycję','Wpisz nazwę, zamawiającego i lokalizację. Wybierz wbudowany standard lub własny szablon.'],
     ['Ustal zakres i wypełnij rozdziały','Metryka, część opisowa i informacyjna tworzą stałą strukturę. Wskazówki pomagają określić potrzebne dane. Dla zakresu, który nie występuje, wybierz „Nie dotyczy” i wpisz uzasadnienie.'],
@@ -254,8 +309,17 @@
       closeModal(context);activateProject(latest);toast(`Wczytano aktualną wersję projektu „${latest.name}”.`);
     }finally{context.busy=false;if(state.modal===context)button.disabled=false;}
   }
-  function showNewProject(templateId='builtin'){state.modal={type:'new-project',templateId};modal('Nowy projekt','Zacznij od podstawowych informacji. Resztę uzupełnisz w edytorze.',`<div class="field"><label for="new-name">Nazwa inwestycji</label><input id="new-name" maxlength="240" placeholder="np. Przebudowa budynku przy ul. Parkowej" required></div><div class="field"><label for="new-client">Zamawiający</label><input id="new-client" placeholder="Nazwa zamawiającego"></div><div class="field"><label for="new-location">Lokalizacja</label><input id="new-location" placeholder="Miejscowość, adres lub opis terenu"></div><div class="field"><label for="new-template">Szablon startowy</label><select id="new-template"><option value="builtin">Uniwersalny PFU</option>${state.templates.map(t=>`<option value="${esc(t.id)}" ${t.id===templateId?'selected':''}>${esc(t.name)}</option>`).join('')}</select></div>`,btn('close-modal','Anuluj','','')+btn('create-project','Utwórz projekt','plus','primary'));}
+  function showNewProject(templateId='builtin'){
+    if(!canCreateProject()){
+      state.modal={type:'limit'};modal('Limit projektów',`Możesz mieć maksymalnie ${MAX_PROJECTS} projektów.`,`<div class="modal-info modal-warning">Masz już ${projectCount()} projektów. Aby utworzyć nowy, usuń lub zarchiwizuj i pobierz kopię, a następnie usuń zbędny projekt, albo skorzystaj z istniejącego.</div><p class="hint">Limit dotyczy liczby projektów zapisanych w tej przeglądarce (wersja web).</p>`,btn('close-modal','Rozumiem','','primary'));
+      return;
+    }
+    state.modal={type:'new-project',templateId};
+    const left=MAX_PROJECTS-projectCount();
+    modal('Nowy projekt',`Zacznij od podstawowych informacji. Resztę uzupełnisz w edytorze. Dostępne miejsca: ${left} z ${MAX_PROJECTS}.`,`<div class="field"><label for="new-name">Nazwa inwestycji</label><input id="new-name" maxlength="240" placeholder="np. Przebudowa budynku przy ul. Parkowej" required></div><div class="field"><label for="new-client">Zamawiający</label><input id="new-client" placeholder="Nazwa zamawiającego"></div><div class="field"><label for="new-location">Lokalizacja</label><input id="new-location" placeholder="Miejscowość, adres lub opis terenu"></div><div class="field"><label for="new-template">Szablon startowy</label><select id="new-template"><option value="builtin">Uniwersalny PFU</option>${state.templates.map(t=>`<option value="${esc(t.id)}" ${t.id===templateId?'selected':''}>${esc(t.name)}</option>`).join('')}</select></div>`,btn('close-modal','Anuluj','','')+btn('create-project','Utwórz projekt','plus','primary'));
+  }
   async function createProject(){
+    if(!canCreateProject()) throw new Error(`Osiągnięto limit ${MAX_PROJECTS} projektów. Usuń zbędny projekt, aby dodać nowy.`);
     const name=$('#new-name').value.trim();if(!name)throw new Error('Podaj nazwę inwestycji.');
     const templateId=$('#new-template').value,t=state.templates.find(t=>t.id===templateId);
     const p=normalizeProject(t?clone(t.seed):{});delete p.id;delete p.createdAt;delete p.updatedAt;p.revision=0;p.files=[];p.archived=false;p.name=name;p.client=$('#new-client').value.trim();p.location=$('#new-location').value.trim();p.templateId=templateId;p.version='1.0';p.documentDate=new Date().toLocaleDateString('pl-PL');
@@ -310,7 +374,11 @@
   }
   function pickFile(accept,multiple,callback){const i=document.createElement('input');i.type='file';i.accept=accept||'';i.multiple=multiple;i.onchange=()=>callback([...i.files]).catch(e=>toast(e.message,true));i.click();}
   async function projectBackup(){const projectId=state.project.id,projectName=state.project.name;await flushSave();const r=await api(`/api/projects/${encodeURIComponent(projectId)}/backup`,{raw:true});downloadBlob(await r.blob(),slug(projectName)+'_kopia.zip');toast(`Pobrano kopię projektu „${projectName}” z dokumentami.`);}
-  async function importProject(files){if(!files[0])return;const f=new FormData();f.append('file',files[0]);toast('Wczytywanie kopii projektu…');const result=await api('/api/import',{method:'POST',body:f});state.projects=await api('/api/projects');await openProject(result.id||result.project?.id);toast('Projekt zaimportowany jako nowa pozycja.');}
+  async function importProject(files){
+    if(!files[0])return;
+    if(!canCreateProject()) throw new Error(`Limit ${MAX_PROJECTS} projektów został osiągnięty. Usuń zbędny projekt przed importem.`);
+    const f=new FormData();f.append('file',files[0]);toast('Wczytywanie kopii projektu…');const result=await api('/api/import',{method:'POST',body:f});state.projects=await api('/api/projects');await openProject(result.id||result.project?.id);toast('Projekt zaimportowany jako nowa pozycja.');
+  }
 
   async function action(name,el){
     if(name==='navigate')return navigate(el.dataset.page);
@@ -347,10 +415,11 @@
     if(name==='global-backup'){await flushSave();const r=await api('/api/backup',{raw:true});downloadBlob(await r.blob(),'PFUStudio_kopia_'+new Date().toISOString().slice(0,10)+'.zip');toast('Pobrano kopię wszystkich danych.');return;}
     if(name==='open-data-folder'){toast('Dane są w pamięci tej przeglądarki (IndexedDB). Użyj „Kopia wszystkich danych”, aby pobrać kopię zapasową.');return;}
     if(name==='archive-project'){await flushSave();const id=state.project.id;await api(`/api/projects/${id}/archive`,{method:'POST',body:{archived:!state.project.archived}});state.projects=await api('/api/projects');state.page='projects';state.project=null;render();toast('Zmieniono status projektu.');return;}
-    if(name==='quit'){await flushSave();modal('Zakończyć pracę?','Zapisane projekty pozostaną w pamięci tej przeglądarki.','<p class="body-text">Możesz bezpiecznie zamknąć kartę. Projekty wczytasz ponownie po otwarciu tej strony w tej samej przeglądarce.</p>',btn('close-modal','Wróć do pracy','','')+btn('confirm-quit','Zakończ pracę','exit','primary'));return;}
-    if(name==='confirm-quit'){await flushSave();closeModal();toast('Wszystkie zmiany są zapisane. Możesz zamknąć kartę.');return;}
+    if(name==='login')return submitLogin();
+    if(name==='logout')return logoutUser();
   }
   document.addEventListener('click',async e=>{const el=e.target.closest('[data-action]');if(!el||el.disabled)return;e.preventDefault();const context=state.modal;try{await action(el.dataset.action,el);}catch(err){const me=state.modal===context?$('#modal-error'):null;if(me)me.textContent=err.message;else toast(err.message,true);}});
+  document.addEventListener('submit',e=>{const form=e.target.closest('#login-form');if(!form)return;e.preventDefault();submitLogin();});
   document.addEventListener('click',e=>{if(e.target.closest('.menu-item')){const d=document.querySelector('details.menu[open]');if(d)d.open=false;}});
   document.addEventListener('input',async e=>{
     const el=e.target;
@@ -377,6 +446,15 @@
   document.addEventListener('drop',e=>{if(e.target.closest('#dropzone')){e.preventDefault();uploadFiles([...e.dataTransfer.files]).catch(err=>toast(err.message,true));}});
   window.addEventListener('beforeunload',e=>{if(state.dirty||state.saving){e.preventDefault();e.returnValue='';}});
   window.PFUStudio={buildModel,getProject:()=>clone(state.project),flushSave};
-  async function start(){try{const b=await api('/api/bootstrap');state.template=b.template;state.projects=b.projects||[];state.templates=b.templates||[];state.app=b.app||{};render();}catch(e){$('#app').innerHTML=`<div class="boot"><span class="brand-icon">P</span><h1>Nie można połączyć z programem</h1><p>${esc(e.message)}</p><p>Uruchom ponownie PFU Studio i otwórz nową kartę, którą wyświetli program.</p></div>`;}}
+  async function start(){
+    try{
+      const b=await api('/api/bootstrap');
+      state.template=b.template;state.projects=b.projects||[];state.templates=b.templates||[];state.app=b.app||{};
+      state.auth=readSession();
+      if(!state.auth){renderLogin('');return;}
+      document.body.classList.add('app-page');
+      render();
+    }catch(e){$('#app').innerHTML=`<div class="boot"><span class="brand-icon">P</span><h1>Nie można uruchomić programu</h1><p>${esc(e.message)}</p><p>Odśwież stronę. Wersja web działa lokalnie w przeglądarce.</p></div>`;}
+  }
   start();
 })();
