@@ -6,7 +6,7 @@
   const clone = x => JSON.parse(JSON.stringify(x));
   const uid = () => crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2);
   const APP = {name:'PFU Studio', version:'1.2.0', standard:'1.0', author:'Rami Nassar', company:'BIM architects & consultants', email:'raminassar.arch@gmail.com', year:'2026', credit:'© 2026 Rami Nassar', tagline:'Program funkcjonalno-użytkowy — od potrzeb do dokumentu', edition:'Wersja przeglądarkowa'};
-  const DEMO_USERS = [{login:'Jan_kowalski', password:'test', display:'Jan Kowalski'}];
+  const DEMO_USERS = [{login:'Rami93', password:'test', display:'Rami Nassar'}];
   const SESSION_KEY = 'pfu-session';
   const MAX_PROJECTS = 10;
   const icons = {
