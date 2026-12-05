@@ -6,7 +6,7 @@
   const clone = x => JSON.parse(JSON.stringify(x));
   const uid = () => crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2);
   const APP = {name:'PFU Studio', version:'1.2.0', standard:'1.0', author:'Rami Nassar', company:'BIM architects & consultants', email:'raminassar.arch@gmail.com', year:'2026', credit:'© 2026 Rami Nassar', tagline:'Program funkcjonalno-użytkowy — od potrzeb do dokumentu', edition:'Wersja przeglądarkowa'};
-  const DEMO_USERS = [{login:'Rami93', password:'test', display:'Rami Nassar'}];
+  const DEMO_USERS = [{login:'Jan_kowalski', password:'test', display:'Jan Kowalski'}];
   const SESSION_KEY = 'pfu-session';
   const MAX_PROJECTS = 10;
   const icons = {
@@ -159,7 +159,7 @@
     document.body.classList.add('login-page');
     document.body.classList.remove('app-page');
     $('#modal-root').innerHTML='';
-    $('#app').innerHTML=`<div class="login-wrap"><div class="login-brand"><span class="login-logo">P</span><div><h1>${esc(APP.name)}</h1><p class="lead">${esc(APP.tagline)}</p></div></div><section class="login-card"><form id="login-form" autocomplete="on"><h2>Zaloguj się</h2><p class="muted">Wpisz login i hasło, aby rozpocząć pracę.</p>${error?`<div class="login-error" role="alert">${esc(error)}</div>`:''}<div class="field"><label for="login-name">Login</label><input id="login-name" name="login" autocomplete="username" placeholder="np. Rami93" required></div><div class="field"><label for="login-password">Hasło</label><input id="login-password" name="password" type="password" autocomplete="current-password" placeholder="Hasło" required></div><label class="toggle login-remember"><input id="login-remember" name="remember" type="checkbox">Zapamiętaj mnie</label><button class="btn gold login-submit" type="submit">${icon('lock')}Zaloguj się</button></form></section><div class="login-foot"><span>${esc(APP.name)} · ${esc(APP.version)} · ${esc(APP.edition)}</span><span>${esc(APP.credit)}</span></div></div>`;
+    $('#app').innerHTML=`<div class="login-wrap"><div class="login-brand"><span class="login-logo">P</span><div><h1>${esc(APP.name)}</h1><p class="lead">${esc(APP.tagline)}</p></div></div><section class="login-card"><form id="login-form" autocomplete="on"><h2>Zaloguj się</h2><p class="muted">Wpisz login i hasło, aby rozpocząć pracę.</p>${error?`<div class="login-error" role="alert">${esc(error)}</div>`:''}<div class="field"><label for="login-name">Login</label><input id="login-name" name="login" autocomplete="username" placeholder="np. Jan_kowalski" required></div><div class="field"><label for="login-password">Hasło</label><input id="login-password" name="password" type="password" autocomplete="current-password" placeholder="Hasło" required></div><label class="toggle login-remember"><input id="login-remember" name="remember" type="checkbox">Zapamiętaj mnie</label><button class="btn gold login-submit" type="submit">${icon('lock')}Zaloguj się</button></form></section><div class="login-foot"><span>${esc(APP.name)} · ${esc(APP.version)} · ${esc(APP.edition)}</span><span>${esc(APP.credit)}</span></div></div>`;
     setTimeout(()=>$('#login-name')?.focus(),30);
   }
   function submitLogin(){
