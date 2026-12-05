@@ -20,7 +20,7 @@ import (
 )
 
 const (
-	appVersion   = "1.0.0"
+	appVersion   = "1.2.0"
 	maxJSON      = int64(8 << 20)
 	maxUpload    = int64(50 << 20)
 	maxZIPUpload = int64(600 << 20)
